@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>HealthWallet | Document AI</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #eef2f3; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .upload-card { background: white; width: 450px; padding: 40px; border-radius: 15px; box-shadow: 0 15px 35px rgba(0,0,0,0.1); text-align: center; }
+        
+        h2 { color: #2c3e50; margin-bottom: 5px; }
+        .subtitle { color: #95a5a6; font-size: 13px; margin-bottom: 25px; }
+
+        /* Input Field */
+        .input-group { text-align: left; margin-bottom: 20px; }
+        label { font-weight: bold; font-size: 13px; color: #2c3e50; }
+        input[type="text"] { width: 94%; padding: 12px; margin-top: 5px; border: 1px solid #bdc3c7; border-radius: 8px; }
+
+        /* Drop Zone */
+        .drop-zone { border: 2px dashed #bdc3c7; padding: 30px; border-radius: 10px; background: #f9f9f9; transition: 0.3s; cursor: pointer; position: relative; }
+        .drop-zone:hover { border-color: #3498db; background: #ebf5fb; }
+        .icon { font-size: 40px; color: #3498db; margin-bottom: 10px; }
+        
+        /* Hidden file input */
+        #fileInput { display: none; }
+
+        /* Status Bar */
+        .status-container { margin-top: 25px; display: none; }
+        .progress-bar { height: 6px; width: 100%; background: #eee; border-radius: 3px; overflow: hidden; margin-bottom: 10px; }
+        .progress-fill { height: 100%; width: 0%; background: #3498db; transition: width 1.5s ease-in-out; }
+        
+        /* Result Box */
+        .result-box { padding: 15px; border-radius: 8px; font-size: 14px; margin-top: 10px; display: none; border: 1px solid transparent; }
+        .success { background: #d4edda; color: #155724; border-color: #c3e6cb; }
+        .fail { background: #f8d7da; color: #721c24; border-color: #f5c6cb; }
+
+        .btn { width: 100%; padding: 14px; background: #2c3e50; color: white; border: none; border-radius: 8px; font-weight: bold; margin-top: 20px; cursor: pointer; }
+        .btn:disabled { background: #95a5a6; }
+    </style>
+</head>
+<body>
+
+    <div class="upload-card">
+        <h2>Medical Evidence Upload</h2>
+        <p class="subtitle">AI-Powered Document Verification (OCR)</p>
+
+        <div class="input-group">
+            <label>Claimed Diagnosis (Disease)</label>
+            <input type="text" id="disease" placeholder="e.g. Typhoid, Fracture, Dengue">
+        </div>
+
+        <div class="drop-zone" onclick="document.getElementById('fileInput').click()">
+            <div class="icon">📂</div>
+            <div id="fileName" style="color: #7f8c8d; font-weight: 500;">Click to upload Medical Report</div>
+            <div style="font-size: 11px; color: #aaa; margin-top: 5px;">Supports PDF, PNG, JPG</div>
+            <input type="file" id="fileInput" onchange="showFileName()">
+        </div>
+
+        <div class="status-container" id="statusBox">
+            <div style="display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 5px;">
+                <span id="statusText">Scanning Document...</span>
+                <span id="percent">0%</span>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill" id="bar"></div>
+            </div>
+        </div>
+
+        <div id="finalResult" class="result-box"></div>
+
+        <button class="btn" onclick="uploadAndVerify()" id="uploadBtn">VERIFY DOCUMENT</button>
+    </div>
+
+    <script>
+        function showFileName() {
+            const file = document.getElementById('fileInput').files[0];
+            if (file) document.getElementById('fileName').innerText = file.name;
+        }
+
+        async function uploadAndVerify() {
+            const disease = document.getElementById('disease').value;
+            const fileInput = document.getElementById('fileInput');
+            const file = fileInput.files[0];
+            
+            if (!disease || !file) { alert("Please enter a disease and select a file."); return; }
+
+            // UI Animation Setup
+            const statusBox = document.getElementById('statusBox');
+            const bar = document.getElementById('bar');
+            const btn = document.getElementById('uploadBtn');
+            const resultBox = document.getElementById('finalResult');
+            
+            statusBox.style.display = 'block';
+            resultBox.style.display = 'none';
+            btn.disabled = true;
+            btn.innerText = "Analyzing...";
+
+            // Simulate "Scanning" (Visual only)
+            bar.style.width = "40%";
+            await new Promise(r => setTimeout(r, 600));
+            document.getElementById('statusText').innerText = "Extracting Text (OCR)...";
+            bar.style.width = "80%";
+            
+            // Build Form Data
+            const formData = new FormData();
+            formData.append("disease", disease);
+            formData.append("file", file);
+
+            try {
+                // Call Backend
+                const response = await fetch('http://127.0.0.1:8002/verify-document', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                
+                // Finish Animation
+                bar.style.width = "100%";
+                document.getElementById('percent').innerText = "100%";
+                
+                await new Promise(r => setTimeout(r, 500)); // Small pause for effect
+
+                // Show Result
+                resultBox.style.display = 'block';
+                
+                if (data.status === "VERIFIED") {
+                    resultBox.className = "result-box success";
+                    resultBox.innerHTML = `
+                        <b>✅ Verified Match</b><br>
+                        <span style="font-size:12px">${data.extracted_text}</span><br>
+                        <span style="font-size:11px; opacity:0.8">Confidence: ${data.confidence_score}</span>
+                    `;
+                } else {
+                    resultBox.className = "result-box fail";
+                    resultBox.innerHTML = `
+                        <b>⚠️ Verification Failed</b><br>
+                        <span style="font-size:12px">${data.message}</span>
+                    `;
+                }
+
+            } catch (error) {
+                console.error(error);
+                alert("Connection Error. Is 'doc_verify.py' running on Port 8002?");
+            }
+            
+            btn.disabled = false;
+            btn.innerText = "VERIFY DOCUMENT";
+        }
+    </script>
+</body>
+</html>

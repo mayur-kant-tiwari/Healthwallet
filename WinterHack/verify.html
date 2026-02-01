@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>HealthWallet KYC Portal</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .kyc-card { background: white; width: 400px; padding: 40px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); text-align: center; }
+        
+        h2 { color: #2c3e50; margin-bottom: 5px; }
+        .secure-badge { background: #e8f5e9; color: #2e7d32; padding: 5px 10px; border-radius: 20px; font-size: 12px; font-weight: bold; display: inline-block; margin-bottom: 20px; }
+        
+        input { width: 90%; padding: 12px; margin: 10px 0; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; }
+        
+        .btn-verify { background: #3498db; color: white; border: none; padding: 12px; width: 96%; border-radius: 6px; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 10px; transition: 0.3s; }
+        .btn-verify:hover { background: #2980b9; }
+
+        /* Animation for Scanning */
+        .scanner { height: 4px; width: 0%; background: #3498db; margin: 20px auto; border-radius: 2px; transition: width 2s; }
+        
+        .result { margin-top: 20px; padding: 15px; border-radius: 8px; font-size: 14px; display: none; }
+        .success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .blocked { background: #fff3cd; color: #856404; border: 1px solid #ffeeba; font-weight: bold; }
+
+    </style>
+</head>
+<body>
+
+    <div class="kyc-card">
+        <div class="secure-badge">🔒 256-Bit Secure Verification</div>
+        <h2>Identity Verification</h2>
+        <p style="color: #7f8c8d; font-size: 13px; margin-bottom: 20px;">Link your Government ID to prevent fraud.</p>
+
+        <input type="text" id="name" placeholder="Full Name (as on ID)">
+        <input type="text" id="aadhar" placeholder="Aadhaar Number (12 Digits)" maxlength="12">
+        <input type="text" id="pan" placeholder="PAN Number (e.g., ABCDE1234F)" maxlength="10" style="text-transform: uppercase;">
+        
+        <div class="scanner" id="scanBar"></div>
+
+        <button class="btn-verify" onclick="verifyUser()">VERIFY IDENTITY</button>
+
+        <div id="messageBox" class="result"></div>
+    </div>
+
+    <script>
+        async function verifyUser() {
+            const name = document.getElementById('name').value;
+            const aadhar = document.getElementById('aadhar').value;
+            const pan = document.getElementById('pan').value.toUpperCase();
+            const msgBox = document.getElementById('messageBox');
+            const scanBar = document.getElementById('scanBar');
+
+            if (!name || !aadhar || !pan) {
+                alert("Please fill all fields.");
+                return;
+            }
+
+            // Reset UI
+            msgBox.style.display = 'none';
+            msgBox.className = 'result';
+            scanBar.style.width = "0%";
+            
+            // 1. Simulate Scanning Animation
+            scanBar.style.width = "100%";
+            
+            // Wait for animation to look "busy" (1.5 seconds)
+            await new Promise(r => setTimeout(r, 1500));
+
+            try {
+                // 2. Call the new Verification Backend
+                const response = await fetch('http://127.0.0.1:8001/verify-identity', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        full_name: name, 
+                        aadhar_number: aadhar, 
+                        pan_number: pan 
+                    })
+                });
+
+                const data = await response.json();
+
+                // 3. Handle Responses
+                msgBox.style.display = 'block';
+                
+                if (data.status === "VERIFIED") {
+                    msgBox.classList.add("success");
+                    msgBox.innerHTML = `✅ <b>Verified Successfully</b><br>${data.reason}`;
+                } else if (data.status === "BLOCKED") {
+                    msgBox.classList.add("blocked");
+                    msgBox.innerHTML = `⚠️ <b>Identity Fraud Detected</b><br>${data.reason}`;
+                } else {
+                    msgBox.classList.add("error");
+                    msgBox.innerHTML = `❌ <b>Verification Failed</b><br>${data.reason}`;
+                }
+
+            } catch (error) {
+                console.error(error);
+                msgBox.style.display = 'block';
+                msgBox.classList.add("error");
+                msgBox.innerHTML = "<b>Connection Error:</b> Ensure 'verify_backend.py' is running on port 8001.";
+            }
+        }
+    </script>
+</body>
+</html>

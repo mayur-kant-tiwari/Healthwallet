@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>HealthWallet AI | Risk Engine</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #eef2f3; margin: 0; padding: 20px; display: flex; justify-content: center; }
+        .container { width: 800px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        
+        /* Form Card */
+        .card { background: white; padding: 30px; border-radius: 15px; box-shadow: 0 5px 20px rgba(0,0,0,0.05); }
+        h2 { margin-top: 0; color: #2c3e50; font-size: 20px; border-bottom: 2px solid #27ae60; padding-bottom: 10px; display: inline-block; }
+        
+        label { display: block; font-size: 13px; font-weight: bold; margin-top: 15px; color: #7f8c8d; }
+        input, select { width: 92%; padding: 12px; margin-top: 5px; border: 1px solid #bdc3c7; border-radius: 8px; font-size: 15px; }
+        
+        .btn { width: 100%; margin-top: 25px; padding: 15px; background: #2c3e50; color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 16px; transition: 0.3s; }
+        .btn:hover { background: #27ae60; }
+
+        /* Result Panel */
+        .result-box { display: none; text-align: center; animation: fadeIn 0.5s; }
+        .score-circle { width: 100px; height: 100px; border-radius: 50%; border: 8px solid #ddd; margin: 0 auto; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: bold; color: #2c3e50; position: relative; }
+        
+        .money-card { background: #f8f9fa; border-radius: 10px; padding: 15px; margin-top: 20px; display: flex; justify-content: space-between; }
+        .money-item { text-align: center; width: 48%; }
+        .money-val { font-size: 18px; font-weight: bold; display: block; margin-top: 5px; }
+        .green { color: #27ae60; } .orange { color: #e67e22; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="card">
+        <h2>Patient Intake Form</h2>
+        
+        <label>Patient Age</label>
+        <input type="number" id="age" placeholder="e.g. 45">
+        
+        <label>Gender</label>
+        <select id="gender">
+            <option value="Male">Male</option>
+            <option value="Female">Female</option>
+            <option value="Other">Other</option>
+        </select>
+        
+        <label>Medical Diagnosis (Disease)</label>
+        <input type="text" id="condition" placeholder="e.g. Heart Attack, Dengue, Flu">
+        
+        <label>Estimated Cost (₹)</label>
+        <input type="number" id="amount" value="50000">
+
+        <button class="btn" onclick="analyze()">RUN AI RISK ASSESSMENT</button>
+    </div>
+
+    <div class="card" id="outputCard" style="display:flex; flex-direction:column; justify-content:center; align-items:center;">
+        <div id="placeholder" style="color:#aaa;">Enter details to see AI decision logic</div>
+        
+        <div id="result" class="result-box" style="width: 100%;">
+            <div class="score-circle" id="scoreCircle">0.0</div>
+            <p style="font-weight:bold; color:#7f8c8d;">AI Risk Score</p>
+            
+            <h3 id="statusText" style="color: #2c3e50;">--</h3>
+            <p id="msgText" style="font-size: 13px; color: #555;">--</p>
+            
+            <div class="money-card">
+                <div class="money-item">
+                    <span style="font-size:12px; color:#7f8c8d;">INSTANT PAYOUT</span>
+                    <span class="money-val green" id="payNow">₹0</span>
+                </div>
+                <div style="money-item" style="border-left: 1px solid #ddd;"></div>
+                <div class="money-item">
+                    <span style="font-size:12px; color:#7f8c8d;">AFTER VERIFICATION</span>
+                    <span class="money-val orange" id="payLater">₹0</span>
+                </div>
+            </div>
+            
+            <div style="margin-top: 20px; font-size: 12px; color: #aaa;">
+                Transaction ID: <span id="txnId">--</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    async function analyze() {
+        const age = document.getElementById('age').value;
+        const condition = document.getElementById('condition').value;
+        const amount = document.getElementById('amount').value;
+        const gender = document.getElementById('gender').value;
+
+        if(!age || !condition) { alert("Please fill all details"); return; }
+
+        // UI Prep
+        document.getElementById('placeholder').style.display = 'none';
+        document.getElementById('result').style.display = 'block';
+        document.getElementById('statusText').innerText = "Analyzing Risk Factors...";
+        
+        try {
+            const response = await fetch('http://127.0.0.1:8000/analyze-claim', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                    user_id: "DEMO_001", 
+                    age: parseInt(age), 
+                    gender: gender, 
+                    condition: condition, 
+                    amount: parseFloat(amount) 
+                })
+            });
+
+            const data = await response.json();
+            
+            // Update UI
+            document.getElementById('scoreCircle').innerText = data.risk_score;
+            
+            // Color code the circle
+            const circle = document.getElementById('scoreCircle');
+            if(data.risk_score > 0.8) circle.style.borderColor = "#e74c3c"; // Red
+            else if(data.risk_score > 0.5) circle.style.borderColor = "#f39c12"; // Orange
+            else circle.style.borderColor = "#2ecc71"; // Green
+            
+            document.getElementById('statusText').innerText = data.status.replace("_", " ");
+            document.getElementById('msgText').innerText = data.message;
+            document.getElementById('payNow').innerText = "₹" + data.payout_now.toLocaleString();
+            document.getElementById('payLater').innerText = "₹" + data.payout_later.toLocaleString();
+            document.getElementById('txnId').innerText = data.approval_id;
+
+        } catch(e) {
+            console.error(e);
+            alert("Ensure backend is running: python main.py");
+        }
+    }
+</script>
+
+</body>
+</html>
